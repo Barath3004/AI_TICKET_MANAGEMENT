@@ -1,3 +1,4 @@
+
 # AI Support Ticket Management Assistant
 
 A production-minded, full-stack **AI Support Ticket Management Assistant** built with **Python**, **Streamlit**, **Google Gemini API (`google-genai`)**, and **Neon PostgreSQL**.
@@ -140,3 +141,6 @@ Tests verify PostgreSQL connectivity, ticket creation, unique ID generation, inp
    ADMIN_PIN = "your_secure_admin_pin"
    ```
 5. Click **Deploy**.
+=======
+# AI_TICKET_MANAGEMENT
+
