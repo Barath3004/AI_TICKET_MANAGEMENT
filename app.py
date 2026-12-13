@@ -1,3 +1,4 @@
+import html
 import pandas as pd
 import streamlit as st
 
@@ -9,12 +10,24 @@ from ticket_service import (
     get_ticket_activity,
     get_ticket_by_id,
 )
+from ui_components import (
+    category_badge_html,
+    inject_custom_css,
+    render_page_header,
+    render_sidebar_brand,
+    render_ticket_confirmation_banner,
+    render_ticket_progress_stepper,
+    render_welcome_card,
+    status_badge_html,
+)
 
 st.set_page_config(
-    page_title="AI Support Ticket Management Assistant",
+    page_title="SupportDesk AI — Ticket Management",
     page_icon="🎫",
     layout="wide",
 )
+
+inject_custom_css()
 
 # Initialize session state safely
 if "chat_messages" not in st.session_state:
@@ -34,27 +47,29 @@ if "created_ticket_ids" not in st.session_state:
 
 
 def render_customer_chat() -> None:
-    st.header("Customer Support Chat")
-    st.write(
-        "Describe your issue below. Our AI assistant will collect the necessary details, "
-        "confirm them with you, and create a support ticket."
+    render_page_header(
+        title="Customer Support Chat",
+        subtitle="Describe your issue and our AI assistant will log a support ticket for you.",
+        badge="AI Assistant Online",
     )
+
+    render_welcome_card()
 
     if st.session_state["created_ticket_ids"]:
         latest_id = st.session_state["created_ticket_ids"][-1]
-        st.success(f"Latest created Ticket ID in this session: `{latest_id}`")
+        render_ticket_confirmation_banner(latest_id)
 
     for msg in st.session_state["chat_messages"]:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
 
-    if user_input := st.chat_input("Type your message here..."):
+    if user_input := st.chat_input("Describe your issue or ask about a ticket..."):
         st.session_state["chat_messages"].append({"role": "user", "content": user_input})
         with st.chat_message("user"):
             st.markdown(user_input)
 
         with st.chat_message("assistant"):
-            with st.spinner("Thinking..."):
+            with st.spinner("Analyzing your request..."):
                 history_before_current = st.session_state["chat_messages"][:-1]
                 reply, updated_ids = run_chat_turn(
                     chat_history=history_before_current,
@@ -72,15 +87,24 @@ def render_customer_chat() -> None:
 
 
 def render_track_ticket() -> None:
-    st.header("Track My Ticket")
-    st.write("Enter your Ticket ID to check its current status and progress.")
+    render_page_header(
+        title="Track My Ticket",
+        subtitle="Enter your unique Ticket ID to view real-time status, progress, and activity history.",
+        badge="Live Status",
+    )
 
     with st.form("track_ticket_form"):
-        ticket_id_input = st.text_input(
-            "Ticket ID",
-            placeholder="e.g., TKT-1A2B3C4D",
-        )
-        submitted = st.form_submit_button("Track Ticket", type="primary")
+        col_input, col_btn = st.columns([4, 1])
+        with col_input:
+            ticket_id_input = st.text_input(
+                "Ticket ID",
+                placeholder="e.g., TKT-1A2B3C4D",
+                label_visibility="collapsed",
+            )
+        with col_btn:
+            submitted = st.form_submit_button(
+                "Track Ticket", type="primary", use_container_width=True
+            )
 
     if submitted:
         if not ticket_id_input or not ticket_id_input.strip():
@@ -93,24 +117,44 @@ def render_track_ticket() -> None:
                 st.error(f"No ticket found with ID `{ticket_id_input.strip().upper()}`.")
                 return
 
-            st.success(f"Ticket `{ticket['ticket_id']}` found.")
-            c1, c2 = st.columns(2)
-            with c1:
-                st.markdown(f"**Ticket ID:** `{ticket['ticket_id']}`")
-                st.markdown(f"**Subject:** {ticket['subject']}")
-                st.markdown(f"**Category:** {ticket['category']}")
-            with c2:
-                st.markdown(f"**Current Status:** `{ticket['status']}`")
-                st.markdown(f"**Created At:** {ticket['created_at']}")
-                st.markdown(f"**Last Updated:** {ticket['updated_at']}")
+            status_html = status_badge_html(ticket["status"])
+            cat_html = category_badge_html(ticket["category"])
+            st.markdown(
+                f"""
+                <div class="saas-card">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;">
+                        <div>
+                            <div style="font-size:0.78rem;font-weight:600;color:#64748B;text-transform:uppercase;letter-spacing:0.04em;">
+                                Ticket {html.escape(ticket['ticket_id'])}
+                            </div>
+                            <div style="font-size:1.2rem;font-weight:700;color:#0F172A;margin-top:0.2rem;">
+                                {html.escape(ticket['subject'])}
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:0.5rem;align-items:center;">
+                            {cat_html}
+                            {status_html}
+                        </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.75rem;margin-top:1rem;padding-top:0.85rem;border-top:1px solid #E2E8F0;font-size:0.84rem;color:#475569;">
+                        <div><strong>Created:</strong> {html.escape(str(ticket['created_at']))}</div>
+                        <div><strong>Last Updated:</strong> {html.escape(str(ticket['updated_at']))}</div>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            render_ticket_progress_stepper(ticket["status"])
 
             activity = get_ticket_activity(ticket["ticket_id"])
             if activity:
-                st.subheader("Status History")
+                st.markdown("#### Status Activity History")
                 act_df = pd.DataFrame(activity)[
                     ["old_status", "new_status", "created_at"]
                 ]
                 act_df["old_status"] = act_df["old_status"].fillna("Created")
+                act_df.columns = ["Previous Status", "New Status", "Timestamp"]
                 st.dataframe(act_df, use_container_width=True, hide_index=True)
 
         except TicketValidationError as exc:
@@ -120,10 +164,19 @@ def render_track_ticket() -> None:
 
 
 def main() -> None:
-    st.sidebar.title("Navigation")
+    render_sidebar_brand()
     page = st.sidebar.radio(
-        "Go to",
+        "Workspace",
         ["Customer Support Chat", "Track My Ticket", "Admin Dashboard"],
+    )
+    st.sidebar.markdown(
+        """
+        <div class="sidebar-footer-note">
+            <strong>SupportDesk AI</strong><br/>
+            Powered by Gemini AI &amp; PostgreSQL. All ticket records and updates are live.
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
     if page == "Customer Support Chat":
