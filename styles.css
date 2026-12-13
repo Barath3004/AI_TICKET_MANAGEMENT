@@ -52,12 +52,20 @@ div[data-testid="stRadio"] p {
   color: #0F172A !important;
 }
 
-/* Keep typed text in dark input/chat boxes white so it is clearly visible */
+/* Dark navy text on white input/chat boxes with readable placeholder */
 div[data-testid="stChatInput"] textarea,
 div[data-testid="stTextInput"] input,
 div[data-testid="stTextArea"] textarea {
-  color: #FFFFFF !important;
-  caret-color: #FFFFFF !important;
+  color: #1E293B !important;
+  background-color: #FFFFFF !important;
+  caret-color: #1E293B !important;
+}
+
+div[data-testid="stChatInput"] textarea::placeholder,
+div[data-testid="stTextInput"] input::placeholder,
+div[data-testid="stTextArea"] textarea::placeholder {
+  color: #94A3B8 !important;
+  opacity: 1 !important;
 }
 
 .block-container {
